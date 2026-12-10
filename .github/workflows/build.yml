@@ -8,6 +8,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: unzip -q dichweb-android.zip
+      - name: Gắn icon riêng và khoá ký cố định
+        run: |
+          for d in icon/mipmap-*; do
+            n=$(basename "$d")
+            mkdir -p "dichweb-android/app/src/main/res/$n"
+            cp "$d"/*.png "dichweb-android/app/src/main/res/$n/"
+          done
+          cp dichweb.keystore dichweb-android/dichweb.keystore
+          sed -i 's|android:icon="@android:drawable/sym_def_app_icon"|android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"|' dichweb-android/app/src/main/AndroidManifest.xml
+          python3 - <<'PY'
+          p='dichweb-android/app/build.gradle'
+          s=open(p,encoding='utf-8').read()
+          s=s.replace("    buildTypes {","    signingConfigs {\n        fixed {\n            storeFile file('../dichweb.keystore')\n            storePassword 'dichweb2026'\n            keyAlias 'dichweb'\n            keyPassword 'dichweb2026'\n        }\n    }\n    buildTypes {\n        debug { signingConfig signingConfigs.fixed }",1)
+          open(p,'w',encoding='utf-8').write(s)
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -21,3 +36,15 @@ jobs:
         with:
           name: DichWeb-apk
           path: dichweb-android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Đổi tên APK
+        run: cp dichweb-android/app/build/outputs/apk/debug/app-debug.apk DichWeb.apk
+      - name: Phát hành bản mới nhất
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Dịch Web (bản mới nhất)
+          files: DichWeb.apk
+          make_latest: true
+    permissions:
+      contents: write
